@@ -1,55 +1,51 @@
-import './App.css'
-import { lazy, Suspense, useEffect, useState } from 'react'
-const BackgroundFX = lazy(() => import('./components/BackgroundFX'))
-import RippleLayer from './components/RippleLayer'
-import Navbar from './components/Navbar'
-import Hero from './components/Hero'
-import About from './components/About'
-import Projects from './components/Projects'
-import Footer from './components/Footer'
-
-import SmoothScroll from './components/ui/SmoothScroll'
+import { useEffect } from 'react'
+import { useLocation } from './lib/router'
+import { findProject } from './data/projects'
+import Masthead from './components/Masthead'
+import Atlas from './atlas/Atlas'
+import WorkIndex from './pages/WorkIndex'
+import ProjectPage from './pages/ProjectPage'
+import About from './pages/About'
+import NotFound from './pages/NotFound'
 
 export default function App() {
-  const [canShowBg, setCanShowBg] = useState(false)
+  const { path, params } = useLocation()
+
+  let page: React.ReactNode
+  let title = 'Johnathan Dawber — An atlas of work'
+  const workMatch = path.match(/^\/work\/([^/]+)$/)
+
+  if (path === '/') {
+    page = <Atlas selected={params.get('world')} />
+  } else if (path === '/work') {
+    page = <WorkIndex />
+    title = 'All work — Johnathan Dawber'
+  } else if (workMatch && findProject(workMatch[1])) {
+    const project = findProject(workMatch[1])!
+    page = <ProjectPage project={project} />
+    title = `${project.name} — Johnathan Dawber`
+  } else if (path === '/about') {
+    page = <About />
+    title = 'About — Johnathan Dawber'
+  } else {
+    page = <NotFound />
+    title = 'Not found — Johnathan Dawber'
+  }
+
   useEffect(() => {
-    const show = () => setCanShowBg(true)
-    if ('requestIdleCallback' in window) {
-      ;(window as any).requestIdleCallback(show, { timeout: 2000 })
-    } else {
-      setTimeout(show, 1200)
-    }
-  }, [])
+    document.title = title
+  }, [title])
 
   return (
-    <SmoothScroll>
-      <div className="relative min-h-dvh">
-      <Suspense fallback={
-        <div className="fixed inset-0 -z-10 bg-gradient-to-b from-[#05070f] via-[#0a0e1a] to-[#05070f]">
-          <div
-            className="absolute inset-0 opacity-30"
-            style={{
-              backgroundImage: `radial-gradient(2px 2px at 20% 30%, white, transparent),
-                                radial-gradient(2px 2px at 60% 70%, white, transparent),
-                                radial-gradient(1px 1px at 50% 50%, white, transparent)`,
-              backgroundSize: '200px 200px',
-              backgroundPosition: '0 0, 40px 60px, 130px 270px'
-            }}
-          />
-        </div>
-      }>
-        {canShowBg && <BackgroundFX />}
-      </Suspense>
-      {/* Subtle translucent cursor ripples between BG and content */}
-      <RippleLayer zIndex={-5} mixBlendMode="screen" opacity={0.1} speed={0.4} intensity={0.5} />
-      <Navbar />
-      <main className="mx-auto max-w-6xl px-4">
-        <Hero />
-        <About />
-        <Projects />
-      </main>
-      <Footer />
-      </div>
-    </SmoothScroll>
+    <>
+      <a
+        href="#main"
+        className="smallcaps fixed left-4 top-4 z-50 -translate-y-20 bg-paper px-3 py-2 text-ink-0 focus:translate-y-0"
+      >
+        Skip to content
+      </a>
+      <Masthead path={path} />
+      <main id="main">{page}</main>
+    </>
   )
 }
