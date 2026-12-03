@@ -17,6 +17,7 @@ export type SceneProps = {
   onHover: (slug: string | null) => void
   /** HTML labels, positioned over their planets every frame. */
   labels: MutableRefObject<Map<string, HTMLElement>>
+  horizon: MutableRefObject<HTMLDivElement | null>
 }
 
 const FOV = 35
@@ -73,28 +74,166 @@ function CameraRig(props: SceneProps) {
   return null
 }
 
-function LabelProjector({ projects, labels, layout }: SceneProps) {
+type Rect = { left: number; right: number; top: number; bottom: number }
+
+const LABEL_GAP = 10
+const FRAME_INSET = 12
+const LABEL_OFFSETS = [LABEL_GAP, 24, 42, 64, 90]
+const LABEL_SLIDES = [0, 0.5, -0.5, 1, -1]
+const LABEL_DIRECTIONS = [[1, -1], [-1, -1], [1, 0], [-1, 0], [0, -1], [0, 1], [1, 1], [-1, 1]]
+const RING_RADIUS = 2.25
+const RING_TILT = Math.PI / 2 - 0.28
+const RING_STEPS = 32
+
+function overlaps(a: Rect, b: Rect) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+function LabelProjector({ projects, labels, layout, selected, horizon }: SceneProps) {
   const { camera, size } = useThree()
   const v = useMemo(() => new THREE.Vector3(), [])
+
   useFrame(() => {
-    for (const p of projects) {
-      const el = labels.current.get(p.slug)
-      if (!el) continue
-      const [x, y, z] = p.planet.position[layout]
-      v.set(x, y, z).project(camera)
-      const sx = (v.x * 0.5 + 0.5) * size.width
-      const sy = (-v.y * 0.5 + 0.5) * size.height
-      const dist = camera.position.z - z
-      // Ringed worlds are labelled outside their rings.
-      const extent = p.planet.radius * SCALE[layout] * (p.planet.rings ? 1.35 : 1)
-      const rpx = (extent * size.height) / (2 * dist * TAN)
-      // Labels near the right edge sit to the left of their world.
-      const dir = sx > size.width * (layout === 'wide' ? 0.78 : 0.5) ? -1 : 1
-      const visible = v.z < 1 && sx > -200 && sx < size.width + 200 && sy > -200 && sy < size.height + 200
-      el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`
-      el.style.setProperty('--r', `${rpx.toFixed(1)}px`)
-      el.style.setProperty('--dir', String(dir))
-      el.style.visibility = visible ? 'visible' : 'hidden'
+    // CameraRig updates the camera before this callback, so refresh its view matrix before projecting.
+    camera.updateMatrixWorld()
+    const horizonHeight = horizon.current?.offsetHeight ?? 0
+    const frameBottom = selected ? size.height : size.height - horizonHeight - FRAME_INSET
+    const horizonContent = selected ? null : horizon.current?.firstElementChild
+    const caption = horizonContent?.getBoundingClientRect()
+    const horizonBox = caption ? horizon.current?.getBoundingClientRect() : null
+    const focalLength = size.height / (2 * TAN)
+    const worlds = projects.map(({ planet }) => {
+      const [x, y, z] = planet.position[layout]
+      const distance = camera.position.z - z
+      if (distance <= 0) return null
+
+      const radius = planet.radius * SCALE[layout]
+      const sx = size.width / 2 + (x - camera.position.x) * focalLength / distance
+      const sy = size.height / 2 - (y - camera.position.y) * focalLength / distance
+      // Account for the near surface and the perspective of off-axis spheres.
+      const nearDistance = Math.max(distance - radius, 0.1)
+      const rx = (focalLength + Math.abs(sx - size.width / 2)) * radius / nearDistance
+      const ry = (focalLength + Math.abs(sy - size.height / 2)) * radius / nearDistance
+      const bounds = { left: sx - rx, right: sx + rx, top: sy - ry, bottom: sy + ry }
+
+      if (planet.rings) {
+        const ringRadius = radius * RING_RADIUS
+        const cos = Math.cos(planet.tilt)
+        const sin = Math.sin(planet.tilt)
+        for (let i = 0; i < RING_STEPS; i++) {
+          const angle = i * 2 * Math.PI / RING_STEPS
+          const ringX = ringRadius * Math.cos(angle)
+          const ringY = ringRadius * Math.sin(angle)
+          const worldY = ringY * Math.cos(RING_TILT)
+          v.set(x + ringX * cos - worldY * sin, y + ringX * sin + worldY * cos, z + ringY * Math.sin(RING_TILT))
+          v.project(camera)
+          const px = (v.x * 0.5 + 0.5) * size.width
+          const py = (-v.y * 0.5 + 0.5) * size.height
+          bounds.left = Math.min(bounds.left, px)
+          bounds.right = Math.max(bounds.right, px)
+          bounds.top = Math.min(bounds.top, py)
+          bounds.bottom = Math.max(bounds.bottom, py)
+        }
+      }
+      return { sx, sy, bounds }
+    })
+
+    const occupied = worlds.flatMap((world) => world ? [world.bounds] : [])
+    if (caption && horizonBox) {
+      occupied.push({
+        left: caption.left - horizonBox.left,
+        right: caption.right - horizonBox.left,
+        top: size.height - horizonHeight + caption.top - horizonBox.top,
+        bottom: size.height - horizonHeight + caption.bottom - horizonBox.top,
+      })
+    }
+
+    for (const [i, project] of projects.entries()) {
+      const el = labels.current.get(project.slug)
+      const button = el?.querySelector('button')
+      if (!el || !button) continue
+      const world = worlds[i]
+      if (!world || selected === project.slug || (selected && layout === 'narrow')) {
+        el.style.visibility = 'hidden'
+        continue
+      }
+
+      const { sx, sy, bounds } = world
+      if (bounds.right < 0 || bounds.left > size.width || bounds.bottom < 0 || bounds.top > frameBottom) {
+        el.style.visibility = 'hidden'
+        continue
+      }
+      const width = button.offsetWidth
+      const height = button.offsetHeight
+      const pad = LABEL_GAP / 2
+      let placement: Rect | undefined
+
+      const fits = ({ left, top, right, bottom }: Rect) =>
+        left >= FRAME_INSET && top >= FRAME_INSET &&
+        right <= size.width - FRAME_INSET && bottom <= frameBottom &&
+        !occupied.some((other) => overlaps(
+          { left: left - pad, top: top - pad, right: right + pad, bottom: bottom + pad },
+          other,
+        ))
+
+      // Try nearby directions first, sliding along an edge when adjacent planets block the centre.
+      search: for (const gap of LABEL_OFFSETS) {
+        for (const [dx, dy] of LABEL_DIRECTIONS) {
+          const x = dx > 0 ? bounds.right + gap : dx < 0 ? bounds.left - gap - width : sx - width / 2
+          const y = dy > 0 ? bounds.bottom + gap : dy < 0 ? bounds.top - gap - height : sy - height / 2
+          for (const slide of LABEL_SLIDES) {
+            const left = THREE.MathUtils.clamp(x + (dx === 0 ? slide * width : 0), FRAME_INSET, size.width - FRAME_INSET - width)
+            const top = THREE.MathUtils.clamp(y + (dy === 0 ? slide * height : 0), FRAME_INSET, frameBottom - height)
+            const candidate = { left, top, right: left + width, bottom: top + height }
+            if (!fits(candidate)) continue
+            placement = candidate
+            break search
+          }
+        }
+      }
+
+      if (!placement) {
+        // A nearby pocket can sit between the preferred directions on a crowded chart.
+        const searchRadius = 145
+        const firstRow = Math.max(FRAME_INSET, sy - searchRadius - height)
+        const lastRow = Math.min(frameBottom - height, sy + searchRadius)
+        const firstColumn = Math.max(FRAME_INSET, sx - searchRadius - width)
+        const lastColumn = Math.min(size.width - FRAME_INSET - width, sx + searchRadius)
+        let nearest = searchRadius
+        for (let top = firstRow; top <= lastRow; top += 12) {
+          for (let left = firstColumn; left <= lastColumn; left += 12) {
+            const candidate = { left, top, right: left + width, bottom: top + height }
+            const dx = THREE.MathUtils.clamp(sx, candidate.left, candidate.right) - sx
+            const dy = THREE.MathUtils.clamp(sy, candidate.top, candidate.bottom) - sy
+            const distance = Math.hypot(dx, dy)
+            if (distance >= nearest || !fits(candidate)) continue
+            nearest = distance
+            placement = candidate
+          }
+        }
+      }
+
+      if (!placement) {
+        el.style.visibility = 'hidden'
+        continue
+      }
+      occupied.push(placement)
+      const { left, top, right, bottom } = placement
+      const endX = THREE.MathUtils.clamp(sx, left, right)
+      const endY = THREE.MathUtils.clamp(sy, top, bottom)
+      const dx = endX - sx
+      const dy = endY - sy
+      const distance = Math.hypot(dx, dy)
+      const rim = Math.min(
+        dx > 0 ? (bounds.right - sx) / dx : dx < 0 ? (bounds.left - sx) / dx : Infinity,
+        dy > 0 ? (bounds.bottom - sy) / dy : dy < 0 ? (bounds.top - sy) / dy : Infinity,
+      )
+      el.style.transform = `translate3d(${left}px, ${top}px, 0)`
+      el.style.setProperty('--leader-x', `${sx + dx * rim - left}px`)
+      el.style.setProperty('--leader-y', `${sy + dy * rim - top}px`)
+      el.style.setProperty('--leader-length', `${Math.max(0, distance * (1 - rim) - 3)}px`)
+      el.style.setProperty('--leader-angle', `${Math.atan2(dy, dx)}rad`)
+      el.style.visibility = 'visible'
     }
   })
   return null
@@ -107,7 +246,7 @@ function World({ project, props }: { project: Project; props: SceneProps }) {
   const ring = useMemo(
     () =>
       planet.rings
-        ? createRingMaterial({ accent: planet.accent, inner: planet.radius * 1.35, outer: planet.radius * 2.25, seed: planet.seed })
+        ? createRingMaterial({ accent: planet.accent, inner: planet.radius * 1.35, outer: planet.radius * RING_RADIUS, seed: planet.seed })
         : null,
     [planet],
   )
@@ -149,8 +288,8 @@ function World({ project, props }: { project: Project; props: SceneProps }) {
         </mesh>
       </group>
       {ring && (
-        <mesh material={ring} rotation={[Math.PI / 2 - 0.28, 0, 0]}>
-          <ringGeometry args={[planet.radius * 1.35, planet.radius * 2.25, 160, 1]} />
+        <mesh material={ring} rotation={[RING_TILT, 0, 0]}>
+          <ringGeometry args={[planet.radius * 1.35, planet.radius * RING_RADIUS, 160, 1]} />
         </mesh>
       )}
     </group>

@@ -41,6 +41,7 @@ export default function Atlas({ selected: selectedSlug }: { selected: string | n
   const [playIntro] = useState(() => !introPlayed && !selectedSlug)
   const [hovered, setHovered] = useState<string | null>(null)
   const labels = useRef(new Map<string, HTMLElement>())
+  const horizon = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     introPlayed = true
@@ -84,6 +85,7 @@ export default function Atlas({ selected: selectedSlug }: { selected: string | n
               onSelect={select}
               onHover={setHovered}
               labels={labels}
+              horizon={horizon}
             />
           </Suspense>
         </SceneBoundary>
@@ -110,7 +112,7 @@ export default function Atlas({ selected: selectedSlug }: { selected: string | n
         ))}
       </ul>
 
-      <Horizon quiet={!!selected} />
+      <Horizon quiet={!!selected} contentRef={horizon} />
       <Preview project={selected} wide={wide} onClose={() => select(null)} onSelect={select} />
     </section>
   )
@@ -127,12 +129,6 @@ function WorldLabel({
   onSelect: () => void
   onHover: (on: boolean) => void
 }) {
-  // --r (rim radius) and --dir (1 right, -1 left) are set every frame by the scene.
-  const anchor = {
-    left: 'calc(var(--dir, 1) * var(--r) * 0.71)',
-    top: 'calc(var(--r) * -0.71 - 18px)',
-    transform: 'translateX(calc((var(--dir, 1) - 1) * 9px)) scaleX(var(--dir, 1))',
-  }
   return (
     <div
       className={clsx(
@@ -141,9 +137,14 @@ function WorldLabel({
         state === 'muted' && 'opacity-40 max-md:invisible',
       )}
     >
-      <svg aria-hidden width="18" height="18" className="absolute" style={anchor}>
-        <line x1="0" y1="18" x2="18" y2="0" stroke="rgba(237,230,214,0.45)" strokeWidth="1" />
-      </svg>
+      <span
+        aria-hidden
+        className="absolute left-0 top-0 h-px origin-left bg-paper/45"
+        style={{
+          width: 'var(--leader-length)',
+          transform: 'translate(var(--leader-x), var(--leader-y)) rotate(var(--leader-angle))',
+        }}
+      />
       <button
         type="button"
         onClick={onSelect}
@@ -154,11 +155,6 @@ function WorldLabel({
         tabIndex={state === 'selected' ? -1 : 0}
         aria-label={`Plate ${plate(project)}: ${project.name}`}
         className="pointer-events-auto absolute flex items-baseline gap-2 whitespace-nowrap px-1 py-1"
-        style={{
-          left: 'calc(var(--dir, 1) * (var(--r) * 0.71 + 22px))',
-          top: 'calc(var(--r) * -0.71 - 18px)',
-          transform: 'translate(calc((var(--dir, 1) - 1) * 50%), -50%)',
-        }}
       >
         <Numeral project={project} className={project.featured ? 'text-[19px] md:text-[24px]' : 'text-[15px] md:text-[18px]'} />
         <span
@@ -180,7 +176,7 @@ function WorldLabel({
  * sunset rising behind it. The worlds sit in the sky above. There is no hero
  * block and no button row; the chart itself is the way in.
  */
-function Horizon({ quiet }: { quiet: boolean }) {
+function Horizon({ quiet, contentRef }: { quiet: boolean; contentRef: React.RefObject<HTMLDivElement | null> }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0">
       {/* Sunset: glow rising from the horizon line. */}
@@ -192,7 +188,7 @@ function Horizon({ quiet }: { quiet: boolean }) {
             'radial-gradient(80% 100% at 50% 100%, rgba(251,146,60,0.42) 0%, rgba(251,113,133,0.22) 28%, rgba(124,58,237,0.16) 55%, transparent 80%)',
         }}
       />
-      <div className="relative z-[3] border-t border-sun/70 bg-ink-0">
+      <div ref={contentRef} className="relative z-[3] border-t border-sun/70 bg-ink-0">
         <div
           className={clsx(
             'absolute bottom-full left-5 right-5 mb-3 flex items-baseline justify-between gap-4 transition-opacity duration-500 sm:left-auto sm:right-8 sm:justify-end sm:gap-6',
