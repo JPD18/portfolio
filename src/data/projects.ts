@@ -45,7 +45,7 @@ export type Project = {
   description: string[]
   tech: string[]
   links: ProjectLink[]
-  media: Media
+  media?: Media
   planet: Planet
   featured?: boolean
   /** Optional case-study detail, shown only when present. */
@@ -191,6 +191,87 @@ export const projects: Project[] = [
       position: { wide: [-1.4, 3.0, -1.2], narrow: [-2.2, -0.35, -0.5] },
       tilt: -0.25,
       seed: 5.5,
+    },
+  },
+  {
+    slug: 'dbhub',
+    name: 'DBHub',
+    summary: 'A LiveFlow integration that gives cloud agents auditable, read-only database access.',
+    description: [
+      'I designed and implemented the DBHub MCP integration at LiveFlow. It gives agents controlled access to production database readers from the cloud agent environment.',
+      'The integration uses Tailscale and AWS EC2, with a Node.js audit proxy to track database access.',
+    ],
+    tech: ['MCP', 'Tailscale', 'AWS EC2', 'Node.js'],
+    links: [],
+    planet: {
+      pattern: 'crosshatch',
+      accent: '#67E8F9',
+      radius: 0.75,
+      frequency: 23,
+      position: { wide: [-4.3, 0.1, -0.8], narrow: [0, 4.95, -0.8] },
+      tilt: -0.35,
+      seed: 8.6,
+    },
+  },
+  {
+    slug: 'flow-studio',
+    name: 'Flow Studio',
+    summary: 'A conversational app builder for financial data.',
+    description: [
+      'Users describe what they want to build in chat, and a coding agent creates a working React and TypeScript app in a sandboxed runtime.',
+      'I helped build the platform around the agent, using Pi for app generation, a custom harness for the chat experience, and Langfuse to trace agent runs. A core engineering challenge was maintaining tenant isolation across app execution and financial data access.',
+      'I also laid the groundwork for an automated incident response pipeline covering both agent failures and platform errors.',
+    ],
+    tech: ['TypeScript', 'React', 'Pi', 'Langfuse'],
+    links: [],
+    planet: {
+      pattern: 'meridians',
+      accent: '#86EFAC',
+      radius: 0.69,
+      frequency: 19,
+      position: { wide: [3.05, 2.85, -1.5], narrow: [1.9, 0.15, -1.1] },
+      tilt: 0.28,
+      seed: 14.2,
+    },
+  },
+  {
+    slug: 'willai',
+    name: 'willai',
+    summary: 'An offline wilderness assistant with on-device vision and regional retrieval.',
+    description: [
+      'I built willai for the Cactus × DeepMind Hackathon. It uses on-device vision, FunctionGemma, and retrieval from regional sources to answer questions offline.',
+      'When connectivity is available, it can escalate low-confidence or high-risk cases to Gemini.',
+    ],
+    tech: ['Cactus', 'FunctionGemma', 'Gemini', 'RAG'],
+    links: [{ label: 'Source on GitHub (private)', href: 'https://github.com/JPD18/willai' }],
+    planet: {
+      pattern: 'contour',
+      accent: '#A3E635',
+      radius: 0.74,
+      frequency: 17,
+      position: { wide: [-0.7, 3.3, -0.6], narrow: [-1.65, 2.65, -0.7] },
+      tilt: 0.38,
+      seed: 16.4,
+    },
+  },
+  {
+    slug: 'dreampool',
+    name: 'DreamPool',
+    summary: 'A full-stack MVP for pooled asset ownership using Base smart contracts.',
+    description: [
+      'I built the MVP using FastAPI, React, TypeScript, and the OpenAI API, and integrated smart contracts on Base to support pooled asset ownership.',
+      'The project won a $700 hackathon prize for smart contract development.',
+    ],
+    tech: ['FastAPI', 'React', 'TypeScript', 'Base', 'OpenAI API'],
+    links: [{ label: 'Source on GitHub', href: 'https://github.com/JPD18/DreamPool' }],
+    planet: {
+      pattern: 'bands',
+      accent: '#7DD3FC',
+      radius: 0.78,
+      frequency: 26,
+      position: { wide: [6.25, 0.5, -1.2], narrow: [1.65, 2.55, -1.0] },
+      tilt: -0.42,
+      seed: 18.7,
     },
   },
 ]

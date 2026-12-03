@@ -1,31 +1,26 @@
-import { Link } from '../lib/Link'
-
-const contact = [{ label: 'GitHub', value: 'JPD18', href: 'https://github.com/JPD18' }]
+const contact = [
+  { label: 'GitHub', value: 'JPD18', href: 'https://github.com/JPD18' },
+  { label: 'LinkedIn', value: 'Johnathan Dawber', href: 'https://www.linkedin.com/in/johnathan-dawber' },
+]
 
 export default function About() {
   return (
     <div className="max-w-[1100px] px-5 pb-24 pt-16 sm:px-8 sm:pt-24">
-      <h1 className="max-w-[18ch] font-serif text-[44px] leading-[1.02] tracking-[-0.01em] sm:text-[72px]">
-        I build AI products end to end, from the agent underneath to the{' '}
-        <em className="text-sun">interface on top</em>.
+      <h1 className="max-w-[30ch] font-sans text-3xl font-medium leading-tight sm:text-5xl">
+        I’m passionate about data, user experience and building systems that improve how people work and create.
       </h1>
 
       <div className="mt-12 grid gap-16 lg:grid-cols-[1fr_18rem] lg:gap-24">
         <div className="max-w-measure space-y-6 text-body text-paper/90">
           <p>
-            I’m Johnathan Dawber. I studied Computer Science at King’s College London, and I work on agent workflows,
-            model integration and the interfaces people actually use.
+            I’m Johnathan Dawber, an Agentic Engineer and a Computer Science graduate from King’s
+            College London. I’ve worked across financial software, travel, games, higher education and
+            blockchain.
           </p>
           <p>
-            Most of my recent time has gone into{' '}
-            <Link to="/work/voxaga" className="inklink">
-              Voxaga
-            </Link>
-            , a duelling game where you write spells in plain English and the game works out what they do.
-          </p>
-          <p className="text-paper-dim">
-            I mostly work in Python, TypeScript and React, with Django and PostgreSQL on the server and LangGraph for
-            agent systems.
+            That range has shaped how I build. I start with what people need to do and what data they can
+            rely on, then design the system around both. My work spans agent orchestration, evaluation,
+            user interfaces and the tools that keep products reliable in production.
           </p>
         </div>
 

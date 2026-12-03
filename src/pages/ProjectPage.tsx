@@ -105,9 +105,11 @@ export default function ProjectPage({ project }: { project: Project }) {
         </h1>
       </header>
 
-      <div className="mt-12 px-5 sm:px-8">
-        <Figure media={project.media} />
-      </div>
+      {project.media && (
+        <div className="mt-12 px-5 sm:px-8">
+          <Figure media={project.media} />
+        </div>
+      )}
 
       <div className="mt-16 grid max-w-[1100px] gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_16rem] lg:gap-20">
         <div className="max-w-measure">
